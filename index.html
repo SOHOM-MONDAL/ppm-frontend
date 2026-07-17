@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Portfolio Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f4f6f9; max-width: 900px; margin: 0 auto; }
+        .toolbar { margin-bottom: 20px; display: flex; gap: 10px; align-items: center; }
+        button { padding: 10px 15px; background: #2172d9; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        button:hover { background: #1a5cb0; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+        th { background: #f8f9fb; }
+        #status { font-size: 13px; color: #888; }
+        .empty { text-align: center; color: #888; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <h1>Project Portfolio Manager</h1>
+
+    <div class="toolbar">
+        <button onclick="addProject()">+ Add Project</button>
+        <button onclick="fetchProjects()">Refresh</button>
+        <span id="status"></span>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Project ID</th>
+                <th>Project Name</th>
+                <th>Owner</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="projectTableBody">
+            <!-- Data injected via JavaScript -->
+        </tbody>
+    </table>
+
+    <script>
+        // ⚠️ REPLACE THIS with your actual Render backend URL after deployment
+        // e.g. 'https://ppm-backend-xyz.onrender.com/api/projects'
+        const BACKEND_URL = 'https://ppm-backend-ep2i.onrender.com/api/projects';
+
+        const statusEl = document.getElementById('status');
+
+        async function fetchProjects() {
+            statusEl.textContent = 'Loading...';
+            try {
+                const response = await fetch(BACKEND_URL);
+                if (!response.ok) throw new Error(`Server returned ${response.status}`);
+                const projects = await response.json();
+                renderTable(projects);
+                statusEl.textContent = `Loaded ${projects.length} project(s)`;
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                statusEl.textContent = 'Failed to load projects. Is the backend URL correct and awake?';
+            }
+        }
+
+        function renderTable(projects) {
+            const tbody = document.getElementById('projectTableBody');
+            if (projects.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="empty">No projects yet. Click "+ Add Project" to create one.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = projects.map(p => `
+                <tr>
+                    <td>${escapeHtml(p.ProjectID)}</td>
+                    <td>${escapeHtml(p.ProjectName)}</td>
+                    <td>${escapeHtml(p.ProjectOwner)}</td>
+                    <td>${escapeHtml(p.Status)}</td>
+                    <td>
+                        <button onclick="archiveProject('${p.ProjectID}')" style="background: #d9534f;">Archive</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str ?? '';
+            return div.innerHTML;
+        }
+
+        async function addProject() {
+            const name = prompt('Enter Project Name:');
+            if (!name) return;
+            const owner = prompt('Enter Project Owner:');
+            if (!owner) return;
+
+            try {
+                const res = await fetch(BACKEND_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ProjectName: name, ProjectOwner: owner, Status: 'Planning' })
+                });
+                if (!res.ok) throw new Error(`Server returned ${res.status}`);
+                fetchProjects();
+            } catch (error) {
+                console.error('Error adding project:', error);
+                alert('Failed to add project. Check the console for details.');
+            }
+        }
+
+        async function archiveProject(id) {
+            if (!confirm('Archive this project?')) return;
+            try {
+                const res = await fetch(`${BACKEND_URL}/${id}`, { method: 'DELETE' });
+                if (!res.ok) throw new Error(`Server returned ${res.status}`);
+                fetchProjects();
+            } catch (error) {
+                console.error('Error archiving project:', error);
+                alert('Failed to archive project. Check the console for details.');
+            }
+        }
+
+        // Initial load
+        fetchProjects();
+    </script>
+</body>
+</html>
